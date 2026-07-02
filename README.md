@@ -20,7 +20,7 @@ Add the mod to your `mod.json`:
     "dependencies": [
         {
             "id": "jouca.badgesapi",
-            "version": ">=v1.4.2",
+            "version": ">=v1.5.0",
             "importance": "required"
         },
         {
@@ -123,6 +123,36 @@ class $modify(CommentCell) {
     }
 };
 ```
+
+### Generic node badges (geode::Button, CCMenu, custom nodes)
+
+BadgesAPI supports **any `CCNode` subclass** as a badge — not just `CCSprite` and `CCMenuItemSpriteExtra`. This includes `geode::Button` and other custom widget types. When multiple badges are present, BadgesAPI automatically renders the node to a texture to use as the thumbnail on the `+` button and inside the badges popup.
+
+```cpp
+#include <Geode/Geode.hpp>
+#include <Geode/modify/ProfilePage.hpp>
+#include <Geode/ui/GeodeUI.hpp>
+
+using namespace geode::prelude;
+
+class $modify(ProfilePage) {
+    void loadPageFromUserInfo(GJUserScore* a2) {
+        ProfilePage::loadPageFromUserInfo(a2);
+        auto layer = m_mainLayer;
+
+        CCMenu* username_menu = static_cast<CCMenu*>(layer->getChildByIDRecursive("username-menu"));
+
+        auto yourBadge = geode::Button::create("Label", "GJ_button_01.png"_spr, [](auto) {
+            FLAlertLayer::create(nullptr, "My Badge", "Badge description here.", "OK", nullptr, 300.f)->show();
+        });
+        yourBadge->setID("mycustombadge-badge"_spr);
+        username_menu->addChild(yourBadge);
+        username_menu->updateLayout();
+    }
+};
+```
+
+> When a badge node type is not `CCSprite` or `CCMenuItemSpriteExtra`, BadgesAPI renders it to a texture to generate its preview. The original node is added directly to the menu when there is only one badge.
 
 * You also have the possibility **(optionally)** to **put a priority tag** on the ID to your badge to place it **higher on the list** than some other badges using `:{priority number}`.
 

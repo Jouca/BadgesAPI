@@ -27,6 +27,55 @@ static int getBadgePriority(CCNode* badge) {
 	return 9999;
 }
 
+// Helper: returns a CCSprite preview for any badge node type (CCMenuItemSpriteExtra, CCSprite, or generic CCNode)
+// scale multiplies the resulting sprite's scale relative to the original visual size
+static CCSprite* getBadgeScaledSprite(CCNode* node, float scale = 1.0f) {
+	if (!node) return nullptr;
+
+	// CCMenuItemSpriteExtra (and subclasses like geode::Button if it derives from it)
+	if (auto item = typeinfo_cast<CCMenuItemSpriteExtra*>(node)) {
+		auto img = item->getNormalImage();
+		if (img) {
+			if (auto spr = typeinfo_cast<CCSprite*>(img)) {
+				auto copy = CCSprite::createWithSpriteFrame(spr->displayFrame());
+				copy->setScale(img->getScale() * scale);
+				return copy;
+			}
+			// image is a generic CCNode — fall through and render it
+			node = img;
+		}
+	} else if (auto spr = typeinfo_cast<CCSprite*>(node)) {
+		auto copy = CCSprite::createWithSpriteFrame(spr->displayFrame());
+		copy->setScale(spr->getScale() * scale);
+		return copy;
+	}
+
+	// Generic CCNode fallback: render to texture
+	auto sz = node->getContentSize();
+	float nodeScale = node->getScale();
+	float rtW = std::max(sz.width * nodeScale, 1.0f);
+	float rtH = std::max(sz.height * nodeScale, 1.0f);
+
+	auto rt = CCRenderTexture::create((int)rtW, (int)rtH);
+	if (!rt) return CCSprite::createWithSpriteFrameName("GJ_profileButton_001.png");
+
+	auto prevPos = node->getPosition();
+	auto prevAP = node->getAnchorPoint();
+	node->setAnchorPoint({0.5f, 0.5f});
+	node->setPosition({rtW / 2, rtH / 2});
+
+	rt->beginWithClear(0, 0, 0, 0);
+	node->visit();
+	rt->end();
+
+	node->setPosition(prevPos);
+	node->setAnchorPoint(prevAP);
+
+	auto result = CCSprite::createWithTexture(rt->getSprite()->getTexture());
+	result->setScale(scale);
+	return result;
+}
+
 // Helper: Sorts a CCArray* of badges by priority (lowest first)
 static CCArray* sortBadgesByPriority(CCArray* badges) {
 	std::vector<CCNode*> badgeVec;
@@ -69,41 +118,29 @@ class $modify(CustomCommentCell, CommentCell) {
 		m_fields->badgeCount = sortedBadges->count();
 
 		// determine which badge to select as the first and foremost badge
-		CCSprite* posterBoyBadge = nullptr;
+		CCNode* posterBoyBadge = nullptr;
 		for (CCNode* badge : CCArrayExt<CCNode*>(sortedBadges)) {
-			if (!badge || (!typeinfo_cast<CCSprite*>(badge) && !typeinfo_cast<CCMenuItemSpriteExtra*>(badge))) continue;
-			posterBoyBadge = static_cast<CCSprite*>(badge);
+			if (!badge) continue;
+			posterBoyBadge = badge;
 			break;
-		}
-		if (!posterBoyBadge) {
-			posterBoyBadge = CCSprite::createWithSpriteFrameName("GJ_profileButton_001.png"); // fallback
 		}
 
 		// If there is only one badge, let it on the layer
-		if (sortedBadges->count() == 1) {
+		if (sortedBadges->count() == 1 && posterBoyBadge) {
 			m_fields->plus_badge = false;
-			CCNode* child = static_cast<CCNode*>(posterBoyBadge);
 			if (this->getChildByIDRecursive("percentage-label")) {
-				username_menu->insertBefore(child, cell->getChildByIDRecursive("percentage-label"));
+				username_menu->insertBefore(posterBoyBadge, cell->getChildByIDRecursive("percentage-label"));
 			} else {
-				username_menu->addChild(child);
+				username_menu->addChild(posterBoyBadge);
 			}
 		}
 
 		// If there are more than one badge, create the badge menu
 		if (sortedBadges->count() > 1) {
-			CCSprite* child_spr;
-			auto child = typeinfo_cast<CCMenuItemSpriteExtra*>(posterBoyBadge);
-			if (child) {
-				CCSprite* sprite = typeinfo_cast<CCSprite*>(child->getNormalImage());
-				if (sprite) {
-					child_spr = CCSprite::createWithSpriteFrame(sprite->displayFrame());
-					child_spr->setScale(child->getNormalImage()->getScale());
-				}
-			} else {
-				child_spr = CCSprite::createWithSpriteFrame(static_cast<CCSprite*>(posterBoyBadge)->displayFrame());
-				child_spr->setScale(static_cast<CCSprite*>(posterBoyBadge)->getScale());
-			}
+			CCSprite* child_spr = posterBoyBadge
+				? getBadgeScaledSprite(posterBoyBadge)
+				: CCSprite::createWithSpriteFrameName("GJ_profileButton_001.png");
+			if (!child_spr) child_spr = CCSprite::createWithSpriteFrameName("GJ_profileButton_001.png");
 
 			CCSprite* badge_plus = CCSprite::create("plusLittleBtn.png"_spr);
 			badge_plus->setID("badgeAPI-plus-btn-spr");
@@ -195,27 +232,37 @@ class $modify(CustomCommentCell, CommentCell) {
 		auto childs = static_cast<CCArray*>(static_cast<CCNode*>(pSender)->getUserObject());
 		// Sort by priority before showing in menu
 		CCArray* sortedBadges = sortBadgesByPriority(childs);
-		// rescale the badges
+		// rescale the badges — handle CCMenuItemSpriteExtra, CCSprite, and generic CCNode
 		CCArray* childsRescaled = CCArray::create();
 		for (int i = 0; i < sortedBadges->count(); i++) {
-			auto child = typeinfo_cast<CCMenuItemSpriteExtra*>(sortedBadges->objectAtIndex(i));
-			if (child) {
-				CCMenuItemSpriteExtra* new_child = CCMenuItemSpriteExtra::create(child->getNormalImage(), child->m_pListener, child->m_pfnSelector);
-				CCSprite* sprite = CCSprite::createWithSpriteFrame(static_cast<CCSprite*>(new_child->getNormalImage())->displayFrame());
-				if (sprite) {
-					sprite->setScale(child->getNormalImage()->getScale() * 1.5f);
+			CCNode* badge = static_cast<CCNode*>(sortedBadges->objectAtIndex(i));
+			if (!badge) continue;
+
+			if (auto child = typeinfo_cast<CCMenuItemSpriteExtra*>(badge)) {
+				auto img = child->getNormalImage();
+				CCSprite* spr = img ? typeinfo_cast<CCSprite*>(img) : nullptr;
+				if (spr) {
+					CCSprite* newSpr = CCSprite::createWithSpriteFrame(spr->displayFrame());
+					newSpr->setScale(img->getScale() * 1.5f);
+					auto newBtn = CCMenuItemSpriteExtra::create(newSpr, child->m_pListener, child->m_pfnSelector);
+					newBtn->setID(child->getID());
+					newBtn->setTag(child->getTag());
+					newBtn->setUserObject(child->getUserObject());
+					newBtn->updateSprite();
+					childsRescaled->addObject(newBtn);
+				} else {
+					// non-CCSprite image: render to sprite at 1.5x
+					CCSprite* preview = getBadgeScaledSprite(badge, 1.5f);
+					childsRescaled->addObject(preview ? static_cast<CCNode*>(preview) : badge);
 				}
-				new_child->setID(child->getID());
-				new_child->setTag(child->getTag());
-				new_child->setNormalImage(sprite);
-				new_child->setUserObject(child->getUserObject());
-				new_child->updateSprite();
-				childsRescaled->addObject(new_child);
-			} else if (typeinfo_cast<CCSprite*>(sortedBadges->objectAtIndex(i))) {
-				CCSprite* sprite = static_cast<CCSprite*>(sortedBadges->objectAtIndex(i));
-				CCSprite* sprite2 = CCSprite::createWithSpriteFrame(sprite->displayFrame());
-				sprite2->setScale(sprite2->getScale() * 1.5f);
-				childsRescaled->addObject(sprite2);
+			} else if (auto spr = typeinfo_cast<CCSprite*>(badge)) {
+				CCSprite* copy = CCSprite::createWithSpriteFrame(spr->displayFrame());
+				copy->setScale(spr->getScale() * 1.5f);
+				childsRescaled->addObject(copy);
+			} else {
+				// Generic CCNode (e.g. geode::Button as CCMenu, custom nodes)
+				CCSprite* preview = getBadgeScaledSprite(badge, 1.5f);
+				childsRescaled->addObject(preview ? static_cast<CCNode*>(preview) : badge);
 			}
 		}
 		m_fields->badgeMenu = BadgeMenu::scene(childsRescaled);
@@ -264,37 +311,25 @@ class $modify(CustomProfilePage, ProfilePage) {
 		m_fields->badgeCount = sortedBadges->count();
 
 		// determine which badge to select as the first and foremost badge
-		CCSprite* posterBoyBadge = nullptr;
+		CCNode* posterBoyBadge = nullptr;
 		for (CCNode* badge : CCArrayExt<CCNode*>(sortedBadges)) {
-			if (!badge || (!typeinfo_cast<CCSprite*>(badge) && !typeinfo_cast<CCMenuItemSpriteExtra*>(badge))) continue;
-			posterBoyBadge = static_cast<CCSprite*>(badge);
+			if (!badge) continue;
+			posterBoyBadge = badge;
 			break;
-		}
-		if (!posterBoyBadge) {
-			posterBoyBadge = CCSprite::createWithSpriteFrameName("GJ_profileButton_001.png"); // fallback
 		}
 
 		// If there is only one badge, let it on the layer
-		if (sortedBadges->count() == 1) {
+		if (sortedBadges->count() == 1 && posterBoyBadge) {
 			m_fields->plus_badge = false;
-			CCNode* child = typeinfo_cast<CCNode*>(posterBoyBadge);
-			username_menu->addChild(child);
+			username_menu->addChild(posterBoyBadge);
 		}
 
 		// If there are more than one badge, create the badge menu
 		if (sortedBadges->count() > 1) {
-			CCSprite* child_spr;
-			auto child = typeinfo_cast<CCMenuItemSpriteExtra*>(posterBoyBadge);
-			if (child) {
-				CCSprite* sprite = typeinfo_cast<CCSprite*>(child->getNormalImage());
-				if (sprite) {
-					child_spr = CCSprite::createWithSpriteFrame(sprite->displayFrame());
-					child_spr->setScale(child->getNormalImage()->getScale());
-				}
-			} else if (typeinfo_cast<CCSprite*>(posterBoyBadge)) {
-				child_spr = CCSprite::createWithSpriteFrame(static_cast<CCSprite*>(posterBoyBadge)->displayFrame());
-				child_spr->setScale(static_cast<CCSprite*>(posterBoyBadge)->getScale());
-			}
+			CCSprite* child_spr = posterBoyBadge
+				? getBadgeScaledSprite(posterBoyBadge)
+				: CCSprite::createWithSpriteFrameName("GJ_profileButton_001.png");
+			if (!child_spr) child_spr = CCSprite::createWithSpriteFrameName("GJ_profileButton_001.png");
 
 			CCSprite* badge_plus = CCSprite::create("plusLittleBtn.png"_spr);
 			badge_plus->setID("badgeAPI-plus-btn-spr");

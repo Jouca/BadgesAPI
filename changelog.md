@@ -1,4 +1,9 @@
 # Changelog
+## <cj>v1.5.0</c> <cb>(2026-07-02)</c>
+* <cg>Added</c> support for any `CCNode` subclass as a badge (e.g. `geode::Button`, `CCMenu`, custom nodes)
+* <cy>Fixed</c> badges using node types other than `CCSprite` or `CCMenuItemSpriteExtra` being ignored
+* <cy>Fixed</c> badge preview in the `+` popup for non-standard node types using `CCRenderTexture`
+
 ## <cj>v1.4.2</c> <cb>(2026-04-22)</c>
 * <cy>Fixed</c> listener assignment for CCMenuItemSpriteExtra
 * <cy>Updated</c> documentation & also for clickable badges
