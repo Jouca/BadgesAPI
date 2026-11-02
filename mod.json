@@ -1,14 +1,14 @@
 {
-	"geode": "5.7.1",
+	"geode": "6.0.0-alpha.1",
 	"gd": {
-		"win": "2.2081",
-		"mac": "2.2081",
-		"ios": "2.2081",
-		"android": "2.2081"
+		"win": "2.2091",
+		"mac": "2.2091",
+		"ios": "2.2091",
+		"android": "2.2091"
 	},
 	"id": "jouca.badgesapi",
 	"name": "Badges API",
-	"version": "v1.5.0",
+	"version": "v1.6.0",
 	"developer": "Jouca",
 	"description": "API mod to integrate badges & optimizing UI",
 	"dependencies": {
