@@ -1,5 +1,5 @@
 {
-	"geode": "6.0.0-alpha.1",
+	"geode": "6.1.0",
 	"gd": {
 		"win": "2.2091",
 		"mac": "2.2091",
@@ -12,7 +12,7 @@
 	"developer": "Jouca",
 	"description": "API mod to integrate badges & optimizing UI",
 	"dependencies": {
-		"geode.node-ids": ">=v1.23.3"
+		"geode.node-ids": ">=v1.24.1"
 	},
 	"links": {
 		"source": "https://github.com/Jouca/BadgesAPI"

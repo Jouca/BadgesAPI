@@ -7,6 +7,9 @@
 
 An API mod to integrate badges in a special menu & optimizing UI for ProfilePage & CommentCell
 
+> [!WARNING]
+> **Badges API will be decommissioned in the future** and replaced by another mod. It will keep working in the meantime, but new projects should plan to migrate once the replacement is available. More information will be shared here when it is released.
+
 ![Mod Example](resources/screen.png)
 
 This mod use **NodeIDs** as a dependency to make tags working well, you may use it if you want to use this API.
@@ -20,12 +23,12 @@ Add the mod to your `mod.json`:
     "dependencies": [
         {
             "id": "jouca.badgesapi",
-            "version": ">=v1.5.0",
+            "version": ">=v1.6.0",
             "importance": "required"
         },
         {
             "id": "geode.node-ids",
-            "version": ">=v1.23.3",
+            "version": ">=v1.24.1",
             "importance": "required"
         }
     ]

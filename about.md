@@ -2,6 +2,8 @@
 
 An API mod to integrate badges in a special menu & optimizing UI for ProfilePage & CommentCell
 
+> **Warning:** Badges API will be decommissioned in the future and replaced by another mod. It will keep working in the meantime.
+
 ![Mod Example](jouca.badgesapi/screen.png&scale:0.8)
 
 ## How to use this mod?

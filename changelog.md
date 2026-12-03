@@ -1,6 +1,7 @@
 # Changelog
 ## <cj>v1.6.0</c> <cb>(2026-11-02)</c>
 * <cp>Badges API ported to Geode 6.0.0 (GD 2.2091)</c>
+* <cy>Note:</c> this version will be the last published on the Geode Index, as a new mod badges API replacement is currently in work!
 
 ## <cj>v1.5.0</c> <cb>(2026-07-02)</c>
 * <cg>Added</c> support for any `CCNode` subclass as a badge (e.g. `geode::Button`, `CCMenu`, custom nodes)
